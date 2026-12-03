@@ -1,0 +1,130 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { analyzeCode, parseResponse, fallbackAnalysis } = require('../services/geminiService');
+
+test('parseResponse extracts emoji-delimited sections and cleans markdown formatting', () => {
+  const sample = `
+## **🧭 TL;DR Summary**
+**Good** logic with \`O(n)\` potential.
+
+🧠 Code Understanding
+- Iterates through items cleanly.
+
+❌ Bugs / Issues
+1. Missing null guard.
+
+⚙️ Time & Space Complexity
+Time Complexity: O(n^2)
+Space Complexity: O(1)
+
+💡 Improved Code
+\`\`\`javascript
+function ok(arr) { return arr ?? []; }
+\`\`\`
+📊 Final Verdict
+Needs validation guard.
+`;
+
+  const parsed = parseResponse(sample);
+  assert.equal(parsed.summary, 'Good logic with O(n) potential.');
+  assert.equal(parsed.codeUnderstanding, 'Iterates through items cleanly.');
+  assert.equal(parsed.bugsIssues, 'Missing null guard.');
+  assert.match(parsed.complexity, /Time Complexity: O\(n\^2\)/);
+  assert.match(parsed.improvedCode, /function ok\(arr\)/);
+  assert.equal(parsed.finalVerdict, 'Needs validation guard.');
+});
+
+test('analyzeCode falls back to static analysis when live providers are unconfigured', async () => {
+  const prevGemini = process.env.GEMINI_API_KEY;
+  const prevOpenRouter = process.env.OPENROUTER_API_KEY;
+  process.env.GEMINI_API_KEY = 'your_gemini_api_key';
+  process.env.OPENROUTER_API_KEY = '';
+
+  try {
+    const result = await analyzeCode({
+      code: 'function twoSum(nums, target) {\n  for (let i = 0; i < nums.length; i++) {\n    for (let j = i + 1; j < nums.length; j++) {\n      if (nums[i] + nums[j] === target) return [i, j];\n    }\n  }\n  return [];\n}',
+      language: 'javascript',
+      interviewMode: true,
+      focusAreas: ['performance'],
+      customInstructions: '',
+      contextNotes: '',
+    });
+
+    assert.equal(result.isFallback, true);
+    assert.equal(result.providerUsed, 'static-fallback');
+    assert.equal(result.usedBackup, true);
+    assert.match(result.parsed.complexity, /O\(n²\)/);
+    assert.ok(result.parsed.interviewExplanation.length > 0);
+  } finally {
+    process.env.GEMINI_API_KEY = prevGemini;
+    process.env.OPENROUTER_API_KEY = prevOpenRouter;
+  }
+});
+
+test('analyzeCode falls back to OpenRouter with openrouter/free when Gemini is unconfigured', async () => {
+  const prevGemini = process.env.GEMINI_API_KEY;
+  const prevOpenRouter = process.env.OPENROUTER_API_KEY;
+  const prevOpenRouterModel = process.env.OPENROUTER_MODEL;
+  const prevFetch = global.fetch;
+
+  process.env.GEMINI_API_KEY = '';
+  process.env.OPENROUTER_API_KEY = 'mock-openrouter-test-token';
+  delete process.env.OPENROUTER_MODEL;
+
+  let capturedPayload = null;
+  global.fetch = async (_url, options) => {
+    capturedPayload = JSON.parse(options.body);
+    return {
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content:
+                  '🧭 TL;DR Summary\nClean function.\n🧠 Code Understanding\nAdds two numbers.\n❌ Bugs / Issues\nNone.\n📊 Final Verdict\nReady to ship.',
+              },
+            },
+          ],
+        }),
+    };
+  };
+
+  try {
+    const result = await analyzeCode({
+      code: 'function add(a, b) { return a + b; }',
+      language: 'javascript',
+      interviewMode: false,
+      focusAreas: [],
+      customInstructions: '',
+      contextNotes: '',
+    });
+
+    assert.equal(capturedPayload.model, 'openrouter/free');
+    assert.equal(result.isFallback, false);
+    assert.equal(result.providerUsed, 'openrouter');
+    assert.equal(result.modelUsed, 'openrouter/free');
+    assert.equal(result.usedBackup, true);
+    assert.equal(result.parsed.summary, 'Clean function.');
+  } finally {
+    global.fetch = prevFetch;
+    process.env.GEMINI_API_KEY = prevGemini;
+    process.env.OPENROUTER_API_KEY = prevOpenRouter;
+    if (prevOpenRouterModel === undefined) {
+      delete process.env.OPENROUTER_MODEL;
+    } else {
+      process.env.OPENROUTER_MODEL = prevOpenRouterModel;
+    }
+  }
+});
+
+test('fallbackAnalysis reports non-empty sections for interviewMode=false and true', () => {
+  const standard = fallbackAnalysis('console.log(1);', 'javascript', false);
+  assert.ok(standard.summary);
+  assert.equal(standard.interviewExplanation, '');
+
+  const interview = fallbackAnalysis('console.log(1);', 'javascript', true);
+  assert.ok(interview.interviewExplanation);
+  assert.ok(interview.followUpQuestions);
+});

@@ -1,0 +1,154 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background:
+      radial-gradient(circle at top left, rgba(255, 161, 22, 0.10), transparent 24%),
+      radial-gradient(circle at 88% 12%, rgba(26, 140, 255, 0.08), transparent 18%),
+      radial-gradient(circle at bottom right, rgba(0, 175, 155, 0.06), transparent 20%),
+      linear-gradient(180deg, #fbfaf7 0%, #f5f1e9 100%);
+    color: #262626;
+    font-family: 'DM Sans', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  /* Custom scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #f0ece5;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #d0c4b4;
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #b8aa96;
+  }
+
+  ::selection {
+    background: rgba(255, 161, 22, 0.22);
+    color: #262626;
+  }
+}
+
+@layer components {
+  .glass-card {
+    @apply bg-bg-surface border border-border rounded-2xl shadow-[0_8px_22px_rgba(32,24,16,0.05)];
+  }
+
+  .glass-card-hover {
+    @apply glass-card transition-all duration-200 hover:border-border-bright hover:bg-[#fffdfa] hover:shadow-[0_12px_26px_rgba(32,24,16,0.08)];
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center gap-2 px-5 py-2.5 bg-accent-amber text-white font-semibold rounded-xl
+           hover:brightness-105 hover:shadow-[0_12px_28px_rgba(255,161,22,0.22)] active:scale-95 transition-all duration-150 font-display text-sm
+           disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center gap-2 px-5 py-2.5 bg-bg-surface border border-border text-text-primary
+           font-semibold rounded-xl hover:border-border-bright hover:bg-bg-elevated
+           active:scale-95 transition-all duration-150 font-display text-sm
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center gap-2 px-4 py-2 text-text-secondary rounded-xl
+           hover:text-text-primary hover:bg-bg-elevated transition-all duration-150 text-sm;
+  }
+
+  .input-field {
+    @apply w-full bg-bg-surface border border-border text-text-primary rounded-xl px-4 py-2.5
+           placeholder-text-muted focus:outline-none focus:border-accent-amber focus:ring-2 focus:ring-accent-amber/20
+           transition-all duration-150 text-sm font-body;
+  }
+
+  .section-card {
+    @apply glass-card p-5 animate-slide-up;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium;
+  }
+
+  .pill-tab {
+    @apply inline-flex items-center gap-2 rounded-full border border-border bg-bg-surface px-3.5 py-2 text-xs font-mono text-text-secondary transition-colors;
+  }
+
+  .pill-tab-active {
+    @apply border-[#f4d4a0] bg-[#fff4df] text-accent-amber;
+  }
+
+  /* Shimmer loading effect */
+  .shimmer {
+    background: linear-gradient(
+      90deg,
+      #f2ede5 25%,
+      #fbf8f4 50%,
+      #f2ede5 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+  }
+
+  /* Glow effects */
+  .glow-cyan {
+    box-shadow: 0 14px 34px rgba(255, 161, 22, 0.16);
+  }
+
+  .glow-purple {
+    box-shadow: 0 14px 34px rgba(26, 140, 255, 0.12);
+  }
+
+  /* Gradient text */
+  .gradient-text {
+    background: linear-gradient(135deg, #262626 0%, #5b5247 55%, #ffa116 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* Noise texture overlay */
+  .noise::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.14;
+  }
+}
+
+/* Monaco editor overrides */
+.monaco-editor .margin {
+  background-color: #fcfbf8 !important;
+}
+.monaco-editor, .monaco-editor-background, .monaco-editor .inputarea.ime-input {
+  background-color: #fcfbf8 !important;
+}
+
+.hide-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
