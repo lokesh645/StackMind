@@ -129,7 +129,7 @@ test('fallbackAnalysis reports non-empty sections for interviewMode=false and tr
   assert.ok(interview.followUpQuestions);
 });
 
-test('analyzeCode falls back from deprecated GEMINI_MODEL to gemini-3.5-flash on 404', async () => {
+test('analyzeCode falls back from deprecated GEMINI_MODEL to gemini-3.5-flash-lite on 404', async () => {
   const prevGemini = process.env.GEMINI_API_KEY;
   const prevGeminiModel = process.env.GEMINI_MODEL;
   const prevOpenRouter = process.env.OPENROUTER_API_KEY;
@@ -185,10 +185,10 @@ test('analyzeCode falls back from deprecated GEMINI_MODEL to gemini-3.5-flash on
 
     assert.equal(requestedUrls.length, 2);
     assert.match(requestedUrls[0], /\/models\/gemini-2\.0-flash:/);
-    assert.match(requestedUrls[1], /\/models\/gemini-3\.5-flash:/);
+    assert.match(requestedUrls[1], /\/models\/gemini-3\.5-flash-lite:/);
     assert.equal(result.isFallback, false);
     assert.equal(result.providerUsed, 'gemini');
-    assert.equal(result.modelUsed, 'gemini-3.5-flash');
+    assert.equal(result.modelUsed, 'gemini-3.5-flash-lite');
     assert.equal(result.usedBackup, false);
     assert.equal(result.parsed.summary, 'Clean sum.');
   } finally {
@@ -211,7 +211,7 @@ test('analyzeCode stops retrying Gemini on invalid key and redacts AQ keys', asy
 
   const fakeAqKey = 'AQ.Ab8RN6MockSecretKeyValue987654321';
   process.env.GEMINI_API_KEY = fakeAqKey;
-  process.env.GEMINI_MODEL = 'gemini-3.5-flash';
+  process.env.GEMINI_MODEL = 'gemini-3.5-flash-lite';
   process.env.OPENROUTER_API_KEY = '';
 
   let fetchCalls = 0;
