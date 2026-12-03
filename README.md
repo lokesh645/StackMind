@@ -6,13 +6,13 @@
 [![Vite](https://img.shields.io/badge/Vite-5.3-646CFF?style=flat-square&logo=vite)](https://vitejs.dev)
 [![Node.js](https://img.shields.io/badge/Node.js-22-339933?style=flat-square&logo=node.js)](https://nodejs.org)
 [![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?style=flat-square&logo=mongodb)](https://www.mongodb.com)
-[![Gemini](https://img.shields.io/badge/Google-Gemini%202.0-4285F4?style=flat-square&logo=google)](https://ai.google.dev)
+[![Gemini](https://img.shields.io/badge/Google-Gemini%203.5-4285F4?style=flat-square&logo=google)](https://ai.google.dev)
 
 ---
 
 ## Overview
 
-STACKMIND is a full-stack code review platform that routes submitted code through Google's Gemini model (`gemini-2.0-flash` by default) and returns a structured, section-based analysis covering bugs, complexity, security, testing, and more. Reviews and user accounts are stored in MongoDB (with an optional local JSON file mode strictly for local development).
+STACKMIND is a full-stack code review platform that routes submitted code through Google's Gemini model (`gemini-3.5-flash` by default) and returns a structured, section-based analysis covering bugs, complexity, security, testing, and more. Reviews and user accounts are stored in MongoDB (with an optional local JSON file mode strictly for local development).
 
 The AI pipeline uses a three-tier fallback chain:
 
@@ -86,7 +86,7 @@ In `NODE_ENV=production`, `USE_LOCAL_STORE=true` is rejected at startup and the 
 | **Backend framework** | Node.js 22, Express 4 |
 | **Database** | MongoDB with Mongoose 8 |
 | **Authentication** | `jsonwebtoken`, `bcryptjs` |
-| **AI Provider (primary)** | Google Gemini (`gemini-2.0-flash` default) via `@google/generative-ai` |
+| **AI Provider (primary)** | Google Gemini (`gemini-3.5-flash` default) via `@google/generative-ai` |
 | **AI Provider (backup)** | OpenRouter (`openrouter/free` default) |
 | **Rate limiting & logging** | `express-rate-limit`, `morgan` |
 | **Deployment** | Vercel (frontend), Render (backend), MongoDB Atlas (database) |
@@ -236,7 +236,7 @@ npm run dev:frontend  # http://localhost:5173
 | `JWT_SECRET` | Recommended | Yes (32+ chars) | Strong, non-placeholder secret used to sign/verify JWTs |
 | `JWT_EXPIRE` | No (default `7d`) | No (default `7d`) | JWT expiration window |
 | `GEMINI_API_KEY` | Optional** | Recommended** | Primary AI provider key |
-| `GEMINI_MODEL` | No | No | Defaults to `gemini-2.0-flash` |
+| `GEMINI_MODEL` | No | No | Defaults to `gemini-3.5-flash` |
 | `OPENROUTER_API_KEY` | Optional** | Optional** | Secondary AI fallback key |
 | `OPENROUTER_MODEL` | No | No | Defaults to `openrouter/free` |
 | `CLIENT_URL` | No (`http://localhost:5173`) | Yes | Comma-separated allowed CORS origins (e.g., Vercel URL) |
@@ -286,7 +286,7 @@ Configure these **Render Environment Variables**:
 - `JWT_EXPIRE` = `7d`
 - `CLIENT_URL` = your Vercel frontend origin (e.g., `https://your-app.vercel.app`)
 - `GEMINI_API_KEY` = your Google AI Studio key
-- `GEMINI_MODEL` = `gemini-2.0-flash`
+- `GEMINI_MODEL` = `gemini-3.5-flash`
 - `OPENROUTER_API_KEY` = your OpenRouter key
 - `OPENROUTER_MODEL` = `openrouter/free`
 

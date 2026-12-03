@@ -4,7 +4,16 @@ const OPENROUTER_API_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const REQUEST_TIMEOUT_MS = 30000;
 const OPENROUTER_TIMEOUT_MS = 45000;
 
-const getGeminiModel = () => (process.env.GEMINI_MODEL || '').trim() || 'gemini-2.0-flash';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash';
+const FALLBACK_GEMINI_MODELS = [
+  DEFAULT_GEMINI_MODEL,
+  'gemini-3.5-flash-lite',
+  'gemini-flash-lite-latest',
+  'gemini-3.8-flash',
+];
+
+const getGeminiModel = () => (process.env.GEMINI_MODEL || '').trim() || DEFAULT_GEMINI_MODEL;
+const getGeminiModelCandidates = () => [...new Set([getGeminiModel(), ...FALLBACK_GEMINI_MODELS].filter(Boolean))];
 const getOpenRouterModel = () => (process.env.OPENROUTER_MODEL || '').trim() || 'openrouter/free';
 
 const isOpenRouterKey = (key = '') => key.startsWith('sk-or-v1-');
@@ -40,9 +49,19 @@ const getPrimaryClientUrl = () => {
 const sanitizeProviderError = (message = '') =>
   String(message || '')
     .replace(/AIza[0-9A-Za-z_-]{10,}/g, '[redacted-api-key]')
+    .replace(/AQ\.[0-9A-Za-z._-]{10,}/g, '[redacted-api-key]')
     .replace(/sk-or-v1-[0-9A-Za-z_-]{10,}/gi, '[redacted-api-key]')
     .replace(/(key=)[^&\s]+/gi, '$1[redacted]')
     .replace(/(Bearer\s+)[^\s]+/gi, '$1[redacted]');
+
+const isNonRetryableGeminiError = (errorMessage = '') => {
+  const lower = String(errorMessage || '').toLowerCase();
+  return (
+    lower.includes('reported as leaked') ||
+    lower.includes('api key not valid') ||
+    lower.includes('api_key_invalid')
+  );
+};
 
 const getGenAIClient = () => {
   const geminiApiKey = getGeminiApiKey();
@@ -59,8 +78,12 @@ const getFallbackReason = (errorMessage = '') => {
   if (safeMessage.includes('reported as leaked')) {
     return 'Your Gemini API key has been blocked by Google because it was reported as leaked';
   }
-  if (safeMessage.includes('404 Not Found') || safeMessage.includes('is not found for API version')) {
-    return `The configured Gemini model is unavailable. Try a supported model such as ${getGeminiModel()}`;
+  if (
+    safeMessage.includes('404 Not Found') ||
+    safeMessage.includes('is not found for API version') ||
+    safeMessage.includes('no longer available')
+  ) {
+    return `The configured Gemini model is unavailable. Try a supported model such as ${DEFAULT_GEMINI_MODEL}`;
   }
   if (safeMessage.includes('API key not valid')) {
     return 'Your Gemini API key is invalid';
@@ -264,21 +287,35 @@ const callGemini = async (prompt) => {
     throw new Error('Direct Gemini API key is not configured');
   }
 
-  const geminiModel = getGeminiModel();
   const genAI = getGenAIClient();
-  const model = genAI.getGenerativeModel({ model: geminiModel });
-  const result = await withTimeout(() => model.generateContent(prompt), 'Gemini API');
-  const rawText = result.response.text();
+  const candidates = getGeminiModelCandidates();
+  let lastError = null;
 
-  if (!rawText?.trim()) {
-    throw new Error('Gemini returned an empty response');
+  for (const geminiModel of candidates) {
+    try {
+      const model = genAI.getGenerativeModel({ model: geminiModel });
+      const result = await withTimeout(() => model.generateContent(prompt), 'Gemini API');
+      const rawText = result.response.text();
+
+      if (!rawText?.trim()) {
+        throw new Error('Gemini returned an empty response');
+      }
+
+      return {
+        providerUsed: 'gemini',
+        modelUsed: geminiModel,
+        rawText,
+      };
+    } catch (err) {
+      lastError = err;
+      if (isNonRetryableGeminiError(err?.message)) {
+        throw err;
+      }
+      console.warn(`⚠️ Gemini model "${geminiModel}" failed (${sanitizeProviderError(err?.message || '')}), trying next model if available.`);
+    }
   }
 
-  return {
-    providerUsed: 'gemini',
-    modelUsed: geminiModel,
-    rawText,
-  };
+  throw lastError || new Error('Gemini API request failed');
 };
 
 const callOpenRouter = async (prompt) => {

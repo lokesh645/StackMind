@@ -128,3 +128,125 @@ test('fallbackAnalysis reports non-empty sections for interviewMode=false and tr
   assert.ok(interview.interviewExplanation);
   assert.ok(interview.followUpQuestions);
 });
+
+test('analyzeCode falls back from deprecated GEMINI_MODEL to gemini-3.5-flash on 404', async () => {
+  const prevGemini = process.env.GEMINI_API_KEY;
+  const prevGeminiModel = process.env.GEMINI_MODEL;
+  const prevOpenRouter = process.env.OPENROUTER_API_KEY;
+  const prevFetch = global.fetch;
+
+  process.env.GEMINI_API_KEY = 'AQ.Ab8RN6MockTestKeyValue1234567890';
+  process.env.GEMINI_MODEL = 'gemini-2.0-flash';
+  process.env.OPENROUTER_API_KEY = '';
+
+  const requestedUrls = [];
+  global.fetch = async (url) => {
+    const targetUrl = String(url);
+    requestedUrls.push(targetUrl);
+
+    if (targetUrl.includes('/models/gemini-2.0-flash:')) {
+      return {
+        ok: false,
+        status: 404,
+        statusText: 'Not Found',
+        json: async () => ({ error: { message: 'This model models/gemini-2.0-flash is no longer available.' } }),
+      };
+    }
+
+    return {
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      json: async () => ({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: '🧭 TL;DR Summary\nClean sum.\n🧠 Code Understanding\nReduces array.\n❌ Bugs / Issues\nNone.\n📊 Final Verdict\nLooks solid.',
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    };
+  };
+
+  try {
+    const result = await analyzeCode({
+      code: 'function sum(arr) { return arr.reduce((a, b) => a + b, 0); }',
+      language: 'javascript',
+      interviewMode: false,
+      focusAreas: [],
+      customInstructions: '',
+      contextNotes: '',
+    });
+
+    assert.equal(requestedUrls.length, 2);
+    assert.match(requestedUrls[0], /\/models\/gemini-2\.0-flash:/);
+    assert.match(requestedUrls[1], /\/models\/gemini-3\.5-flash:/);
+    assert.equal(result.isFallback, false);
+    assert.equal(result.providerUsed, 'gemini');
+    assert.equal(result.modelUsed, 'gemini-3.5-flash');
+    assert.equal(result.usedBackup, false);
+    assert.equal(result.parsed.summary, 'Clean sum.');
+  } finally {
+    global.fetch = prevFetch;
+    process.env.GEMINI_API_KEY = prevGemini;
+    process.env.OPENROUTER_API_KEY = prevOpenRouter;
+    if (prevGeminiModel === undefined) {
+      delete process.env.GEMINI_MODEL;
+    } else {
+      process.env.GEMINI_MODEL = prevGeminiModel;
+    }
+  }
+});
+
+test('analyzeCode stops retrying Gemini on invalid key and redacts AQ keys', async () => {
+  const prevGemini = process.env.GEMINI_API_KEY;
+  const prevGeminiModel = process.env.GEMINI_MODEL;
+  const prevOpenRouter = process.env.OPENROUTER_API_KEY;
+  const prevFetch = global.fetch;
+
+  const fakeAqKey = 'AQ.Ab8RN6MockSecretKeyValue987654321';
+  process.env.GEMINI_API_KEY = fakeAqKey;
+  process.env.GEMINI_MODEL = 'gemini-3.5-flash';
+  process.env.OPENROUTER_API_KEY = '';
+
+  let fetchCalls = 0;
+  global.fetch = async () => {
+    fetchCalls += 1;
+    return {
+      ok: false,
+      status: 400,
+      statusText: 'Bad Request',
+      json: async () => ({ error: { message: `API key not valid for ${fakeAqKey}` } }),
+    };
+  };
+
+  try {
+    const result = await analyzeCode({
+      code: 'function ok() { return 1; }',
+      language: 'javascript',
+      interviewMode: false,
+      focusAreas: [],
+      customInstructions: '',
+      contextNotes: '',
+    });
+
+    assert.equal(fetchCalls, 1);
+    assert.equal(result.isFallback, true);
+    assert.equal(result.providerUsed, 'static-fallback');
+    assert.doesNotMatch(result.fallbackReason, /AQ\.Ab8RN6MockSecretKeyValue/);
+  } finally {
+    global.fetch = prevFetch;
+    process.env.GEMINI_API_KEY = prevGemini;
+    process.env.OPENROUTER_API_KEY = prevOpenRouter;
+    if (prevGeminiModel === undefined) {
+      delete process.env.GEMINI_MODEL;
+    } else {
+      process.env.GEMINI_MODEL = prevGeminiModel;
+    }
+  }
+});
